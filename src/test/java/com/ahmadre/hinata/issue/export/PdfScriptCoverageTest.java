@@ -2,11 +2,11 @@ package com.ahmadre.hinata.issue.export;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lowagie.text.Document;
-import com.lowagie.text.Paragraph;
-import com.lowagie.text.pdf.PdfWriter;
-import com.lowagie.text.pdf.parser.PdfTextExtractor;
-import com.lowagie.text.pdf.PdfReader;
+import org.openpdf.text.Document;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.pdf.PdfWriter;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
+import org.openpdf.text.pdf.PdfReader;
 
 import java.io.ByteArrayOutputStream;
 import java.util.LinkedHashMap;
@@ -110,7 +110,7 @@ class PdfScriptCoverageTest {
 		Document doc = new Document();
 		PdfWriter.getInstance(doc, out);
 		doc.open();
-		doc.add(new Paragraph(text, ExportFonts.forText(text, 12, com.lowagie.text.Font.NORMAL,
+		doc.add(new Paragraph(text, ExportFonts.forText(text, 12, org.openpdf.text.Font.NORMAL,
 				java.awt.Color.BLACK)));
 		doc.close();
 		PdfReader reader = new PdfReader(out.toByteArray());

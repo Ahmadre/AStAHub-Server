@@ -22,7 +22,7 @@ springBoot {
 val bucket4jVersion = "8.10.1"
 val minioVersion = "9.0.4"
 val azureStorageBlobVersion = "12.37.2"
-val openpdfVersion = "2.0.3"
+val openpdfVersion = "4.0.0"
 // PDF *rasterizing* (first-page thumbnails). openpdf above writes PDFs and
 // cannot render them; PDFBox is the mature reader/renderer for that side.
 val pdfboxVersion = "3.0.8"

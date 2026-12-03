@@ -3,9 +3,9 @@ package com.ahmadre.hinata.issue.images;
 import com.ahmadre.hinata.common.ApiException;
 import com.ahmadre.hinata.common.PreparedAnswers;
 import com.ahmadre.hinata.common.RemappedSockets;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import okio.Buffer;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
@@ -62,7 +62,7 @@ class ExternalImageFetcherTest {
 	@AfterEach
 	void stopServer() throws IOException {
 		if (fetcher != null) fetcher.destroy();
-		server.shutdown();
+		server.close();
 	}
 
 	private ExternalImageFetcher.Image fetch(String url) {
@@ -72,7 +72,7 @@ class ExternalImageFetcherTest {
 
 	@Test
 	void fetch_givesTheImageAndSaysWhatItIsByItsBytes() {
-		server.enqueue(body(PNG, "application/octet-stream"));
+		enqueue(body(PNG, "application/octet-stream"));
 
 		ExternalImageFetcher.Image image = fetch(IMAGE);
 
@@ -83,19 +83,19 @@ class ExternalImageFetcherTest {
 
 	@Test
 	void fetch_sendsNoCookieNoReferrerAndAFixedAgent() throws InterruptedException {
-		server.enqueue(body(JPEG, "image/jpeg"));
+		enqueue(body(JPEG, "image/jpeg"));
 
 		fetch(IMAGE);
 
 		RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
-		assertThat(request.getHeader("Cookie")).isNull();
-		assertThat(request.getHeader("Referer")).isNull();
-		assertThat(request.getHeader("User-Agent")).isEqualTo("hinata-image-proxy");
+		assertThat(request.getHeaders().get("Cookie")).isNull();
+		assertThat(request.getHeaders().get("Referer")).isNull();
+		assertThat(request.getHeaders().get("User-Agent")).isEqualTo("hinata-image-proxy");
 	}
 
 	@Test
 	void fetch_takesJpegGifAndWebp() {
-		for (byte[] bytes : new byte[][] { JPEG, GIF, WEBP }) server.enqueue(body(bytes, "image/png"));
+		for (byte[] bytes : new byte[][] { JPEG, GIF, WEBP }) enqueue(body(bytes, "image/png"));
 
 		assertThat(fetch(IMAGE).contentType()).isEqualTo("image/jpeg");
 		assertThat(fetch(IMAGE).contentType()).isEqualTo("image/gif");
@@ -104,9 +104,9 @@ class ExternalImageFetcherTest {
 
 	@Test
 	void fetch_refusesSvgAndHtmlWhateverTheServerCallsThem() {
-		server.enqueue(body("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
+		enqueue(body("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
 				.getBytes(StandardCharsets.UTF_8), "image/png"));
-		server.enqueue(body("<html>tracking</html>".getBytes(StandardCharsets.UTF_8), "image/svg+xml"));
+		enqueue(body("<html>tracking</html>".getBytes(StandardCharsets.UTF_8), "image/svg+xml"));
 
 		assertRefused(() -> fetch(IMAGE), "error.media.notAnImage");
 		assertRefused(() -> fetch(IMAGE), "error.media.notAnImage");
@@ -116,7 +116,7 @@ class ExternalImageFetcherTest {
 	void fetch_asksTheNameOnceAndConnectsToWhatItChecked() {
 		// DNS rebinding: a public answer for the check, a loopback one for the connection.
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC }, new InetAddress[] { LOOPBACK });
-		server.enqueue(body(PNG, "image/png"));
+		enqueue(body(PNG, "image/png"));
 
 		fetch(IMAGE);
 
@@ -156,7 +156,7 @@ class ExternalImageFetcherTest {
 	@Test
 	void fetch_checksEveryRedirectAgain() {
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC }, new InetAddress[] { PRIVATE });
-		server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "http://inside.test/x.png"));
+		enqueue(new MockResponse.Builder().code(302).setHeader("Location", "http://inside.test/x.png"));
 
 		assertRefused(() -> fetch(IMAGE), "error.media.urlNotAllowed");
 		assertThat(sockets.requested()).containsExactly(new InetSocketAddress(PUBLIC, 80));
@@ -164,7 +164,7 @@ class ExternalImageFetcherTest {
 
 	@Test
 	void fetch_refusesARedirectToALiteralInside() {
-		server.enqueue(new MockResponse().setResponseCode(301).setHeader("Location", "http://169.254.169.254/"));
+		enqueue(new MockResponse.Builder().code(301).setHeader("Location", "http://169.254.169.254/"));
 
 		assertRefused(() -> fetch(IMAGE), "error.media.urlNotAllowed");
 	}
@@ -173,13 +173,13 @@ class ExternalImageFetcherTest {
 	void fetch_followsThreeRedirectsAndNoMore() {
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC });
 		for (int i = 0; i < 3; i++) {
-			server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", IMAGE + "?hop=" + i));
+			enqueue(new MockResponse.Builder().code(302).setHeader("Location", IMAGE + "?hop=" + i));
 		}
-		server.enqueue(body(PNG, "image/png"));
+		enqueue(body(PNG, "image/png"));
 		assertThat(fetch(IMAGE).data()).isEqualTo(PNG);
 
 		for (int i = 0; i < 4; i++) {
-			server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", IMAGE + "?again=" + i));
+			enqueue(new MockResponse.Builder().code(302).setHeader("Location", IMAGE + "?again=" + i));
 		}
 		assertRefused(() -> fetch(IMAGE), "error.media.fetchFailed");
 	}
@@ -188,14 +188,14 @@ class ExternalImageFetcherTest {
 	void fetch_readsNoMoreThanEightMegabytes() {
 		byte[] large = new byte[ExternalImageFetcher.MAX_BYTES + 1];
 		System.arraycopy(PNG, 0, large, 0, PNG.length);
-		server.enqueue(body(large, "image/png"));
+		enqueue(body(large, "image/png"));
 
 		assertRefused(() -> fetch(IMAGE), "error.media.tooLarge");
 	}
 
 	@Test
 	void fetch_givesUpOnAnErrorAnswer() {
-		server.enqueue(new MockResponse().setResponseCode(404));
+		enqueue(new MockResponse.Builder().code(404));
 
 		assertThatThrownBy(() -> fetch(IMAGE)).isInstanceOfSatisfying(ApiException.class, ex -> {
 			assertThat(ex.getMessageKey()).isEqualTo("error.media.fetchFailed");
@@ -212,8 +212,8 @@ class ExternalImageFetcherTest {
 		assertRefused(() -> fetcher.fetch(IMAGE), "error.media.urlNotAllowed");
 	}
 
-	private static MockResponse body(byte[] bytes, String type) {
-		return new MockResponse().setHeader("Content-Type", type).setBody(new Buffer().write(bytes));
+	private static MockResponse.Builder body(byte[] bytes, String type) {
+		return new MockResponse.Builder().setHeader("Content-Type", type).body(new Buffer().write(bytes));
 	}
 
 	private static void assertRefused(ThrowingCallable fetch, String messageKey) {
@@ -228,5 +228,9 @@ class ExternalImageFetcherTest {
 		catch (UnknownHostException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	private void enqueue(MockResponse.Builder response) {
+		server.enqueue(response.build());
 	}
 }

@@ -10,9 +10,9 @@ import com.ahmadre.hinata.common.PreparedAnswers;
 import com.ahmadre.hinata.common.PublicDns;
 import com.ahmadre.hinata.common.RemappedSockets;
 import com.ahmadre.hinata.config.HinataProperties;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import okhttp3.tls.HandshakeCertificates;
 import okhttp3.tls.HeldCertificate;
 import okio.Buffer;
@@ -94,7 +94,7 @@ class IcsFetcherTest {
 	@BeforeEach
 	void startServer() throws IOException {
 		server = new MockWebServer();
-		server.useHttps(serverCertificate(HOST), false);
+		server.useHttps(serverCertificate(HOST));
 		server.start();
 		sockets = new RemappedSockets(new InetSocketAddress(InetAddress.getByName(server.getHostName()), server.getPort()));
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC });
@@ -104,12 +104,12 @@ class IcsFetcherTest {
 	@AfterEach
 	void stopServer() throws IOException {
 		fetchers.forEach(IcsFetcher::destroy);
-		server.shutdown();
+		server.close();
 	}
 
 	@Test
 	void fetchesACalendarAndAsksForItPlainly() throws InterruptedException {
-		server.enqueue(calendar()
+		enqueue(calendar()
 				.setHeader("ETag", "\"v1\"")
 				.setHeader("Last-Modified", "Mon, 14 Sep 2026 08:00:00 GMT"));
 
@@ -120,9 +120,9 @@ class IcsFetcherTest {
 		assertThat(result.etag()).isEqualTo("\"v1\"");
 		assertThat(result.lastModified()).isEqualTo("Mon, 14 Sep 2026 08:00:00 GMT");
 		RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
-		assertThat(request.getPath()).isEqualTo("/feed.ics?token=" + TOKEN);
-		assertThat(request.getHeader("User-Agent")).isEqualTo("hinata");
-		assertThat(request.getHeader("Accept-Encoding")).isEqualTo("identity");
+		assertThat(request.getTarget()).isEqualTo("/feed.ics?token=" + TOKEN);
+		assertThat(request.getHeaders().get("User-Agent")).isEqualTo("hinata");
+		assertThat(request.getHeaders().get("Accept-Encoding")).isEqualTo("identity");
 	}
 
 	@Test
@@ -130,7 +130,7 @@ class IcsFetcherTest {
 		// DNS rebinding: a public answer for the check, a loopback one for the
 		// connection. There is no second question for it to answer.
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC }, new InetAddress[] { LOOPBACK });
-		server.enqueue(calendar());
+		enqueue(calendar());
 
 		IcsFetchResult result = fetch(FEED);
 
@@ -174,8 +174,8 @@ class IcsFetcherTest {
 		assertThat(fetch("https://" + HOST + ":8080/feed.ics").error()).isEqualTo(PORT_NOT_ALLOWED);
 		assertThat(fetch("https://" + HOST + ":80/feed.ics").error()).isEqualTo(PORT_NOT_ALLOWED);
 
-		server.enqueue(calendar());
-		server.enqueue(calendar());
+		enqueue(calendar());
+		enqueue(calendar());
 		assertThat(fetch("webcal://" + HOST + "/feed.ics").outcome()).isEqualTo(FETCHED);
 		assertThat(fetch("https://" + HOST + ":8443/feed.ics").outcome()).isEqualTo(FETCHED);
 		assertThat(sockets.requested())
@@ -194,7 +194,7 @@ class IcsFetcherTest {
 	void followsNoRedirect() {
 		int[] statuses = { 301, 302, 303, 307, 308 };
 		for (int status : statuses) {
-			server.enqueue(new MockResponse().setResponseCode(status)
+			enqueue(new MockResponse.Builder().code(status)
 					.setHeader("Location", "https://169.254.169.254/latest/meta-data/"));
 
 			IcsFetchResult result = fetch(FEED);
@@ -210,9 +210,9 @@ class IcsFetcherTest {
 		byte[] threeMegabytes = new byte[3 * 1024 * 1024];
 		Arrays.fill(threeMegabytes, (byte) 'A');
 		// Chunked, so only the reading itself can notice...
-		server.enqueue(calendar().setChunkedBody(new Buffer().write(threeMegabytes), 64 * 1024));
+		enqueue(calendar().chunkedBody(new Buffer().write(threeMegabytes), 64 * 1024));
 		// ...and with an honest length, which is refused before reading.
-		server.enqueue(calendar().setBody(new Buffer().write(threeMegabytes)));
+		enqueue(calendar().body(new Buffer().write(threeMegabytes)));
 
 		assertThat(fetch(FEED).error()).isEqualTo(TOO_LARGE);
 		assertThat(fetch(FEED).error()).isEqualTo(TOO_LARGE);
@@ -220,7 +220,7 @@ class IcsFetcherTest {
 
 	@Test
 	void givesUpOnAServerThatTrickles() {
-		server.enqueue(calendar().throttleBody(1, 1, TimeUnit.SECONDS));
+		enqueue(calendar().throttleBody(1, 1, TimeUnit.SECONDS));
 		IcsFetcher impatient = fetcher(answers, Duration.ofSeconds(1), IcsFetcher.pool("test", 1, 1));
 		long started = System.nanoTime();
 
@@ -249,8 +249,8 @@ class IcsFetcherTest {
 
 	@Test
 	void takesWhatIsLabelledOrNamedAsACalendarAndNothingElse() {
-		server.enqueue(new MockResponse().setHeader("Content-Type", "text/html").setBody("<html>Sign in</html>"));
-		server.enqueue(new MockResponse().setHeader("Content-Type", "text/plain").setBody(new Buffer().write(CALENDAR)));
+		enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("<html>Sign in</html>"));
+		enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/plain").body(new Buffer().write(CALENDAR)));
 
 		assertThat(fetch("https://" + HOST + "/calendar").error()).isEqualTo(NOT_A_CALENDAR);
 		// A server that labels every file text/plain still names this one .ics.
@@ -260,8 +260,8 @@ class IcsFetcherTest {
 	@Test
 	void unpacksGzipBecauseICloudSendsItAnywayAndRefusesAnyOtherEncoding() throws IOException {
 		// iCloud answers Accept-Encoding: identity with a gzip body (seen 2026-09-14).
-		server.enqueue(calendar().setBody(gzip(CALENDAR)).setHeader("Content-Encoding", "gzip"));
-		server.enqueue(calendar().setHeader("Content-Encoding", "br"));
+		enqueue(calendar().body(gzip(CALENDAR)).setHeader("Content-Encoding", "gzip"));
+		enqueue(calendar().setHeader("Content-Encoding", "br"));
 
 		IcsFetchResult unpacked = fetch(FEED);
 
@@ -276,7 +276,7 @@ class IcsFetcherTest {
 		Arrays.fill(threeMegabytes, (byte) 'A');
 		Buffer bomb = gzip(threeMegabytes);
 		assertThat(bomb.size()).isLessThan(64 * 1024);
-		server.enqueue(calendar().setBody(bomb).setHeader("Content-Encoding", "gzip"));
+		enqueue(calendar().body(bomb).setHeader("Content-Encoding", "gzip"));
 
 		assertThat(fetch(FEED).error()).isEqualTo(TOO_LARGE);
 	}
@@ -291,9 +291,9 @@ class IcsFetcherTest {
 			packed.write(emptyBlock);
 		}
 		packed.write(new byte[] { 1, 0, 0, (byte) 0xff, (byte) 0xff, 0, 0, 0, 0, 0, 0, 0, 0 });
-		server.enqueue(calendar()
+		enqueue(calendar()
 				.setHeader("Content-Encoding", "gzip")
-				.setChunkedBody(packed, 64 * 1024)
+				.chunkedBody(packed, 64 * 1024)
 				.throttleBody(512 * 1024, 100, TimeUnit.MILLISECONDS));
 		long started = System.nanoTime();
 
@@ -316,27 +316,27 @@ class IcsFetcherTest {
 
 	@Test
 	void refusesABodyLabelledGzipThatIsNot() {
-		server.enqueue(calendar().setHeader("Content-Encoding", "gzip"));
+		enqueue(calendar().setHeader("Content-Encoding", "gzip"));
 
 		assertThat(fetch(FEED).error()).isEqualTo(ENCODING);
 	}
 
 	@Test
 	void sendsTheValidatorsBackAndReportsAnUnchangedCalendar() throws InterruptedException {
-		server.enqueue(new MockResponse().setResponseCode(304));
+		enqueue(new MockResponse.Builder().code(304));
 
 		IcsFetchResult result = fetcher().fetch(FEED, "\"v1\"", "Mon, 14 Sep 2026 08:00:00 GMT").join();
 
 		assertThat(result.outcome()).isEqualTo(NOT_MODIFIED);
 		assertThat(result.etag()).isEqualTo("\"v1\"");
 		RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
-		assertThat(request.getHeader("If-None-Match")).isEqualTo("\"v1\"");
-		assertThat(request.getHeader("If-Modified-Since")).isEqualTo("Mon, 14 Sep 2026 08:00:00 GMT");
+		assertThat(request.getHeaders().get("If-None-Match")).isEqualTo("\"v1\"");
+		assertThat(request.getHeaders().get("If-Modified-Since")).isEqualTo("Mon, 14 Sep 2026 08:00:00 GMT");
 	}
 
 	@Test
 	void reportsAnErrorStatusWithItsCode() {
-		server.enqueue(new MockResponse().setResponseCode(404));
+		enqueue(new MockResponse.Builder().code(404));
 
 		IcsFetchResult result = fetch(FEED);
 
@@ -346,8 +346,8 @@ class IcsFetcherTest {
 
 	@Test
 	void refusesACertificateIssuedForAnotherHost() {
-		server.useHttps(serverCertificate("other.test"), false);
-		server.enqueue(calendar());
+		server.useHttps(serverCertificate("other.test"));
+		enqueue(calendar());
 
 		assertThat(fetch(FEED).error()).isEqualTo(TLS_FAILED);
 	}
@@ -366,7 +366,7 @@ class IcsFetcherTest {
 		assertThat(fetch(FEED).error()).isEqualTo(HOST_NOT_ALLOWED);
 
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC });
-		server.enqueue(calendar());
+		enqueue(calendar());
 		assertThat(fetch(FEED).outcome()).isEqualTo(FETCHED);
 	}
 
@@ -394,9 +394,9 @@ class IcsFetcherTest {
 	@Test
 	void neverWritesTheAddressIntoALogOrAResult() {
 		String secretUrl = FEED + "?token=" + TOKEN;
-		server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "https://evil.test/?token=" + TOKEN));
-		server.enqueue(new MockResponse().setResponseCode(500));
-		server.enqueue(calendar().throttleBody(1, 1, TimeUnit.SECONDS));
+		enqueue(new MockResponse.Builder().code(302).setHeader("Location", "https://evil.test/?token=" + TOKEN));
+		enqueue(new MockResponse.Builder().code(500));
+		enqueue(calendar().throttleBody(1, 1, TimeUnit.SECONDS));
 		List<IcsFetchResult> results = new ArrayList<>();
 
 		List<String> lines = captureEveryLog(() -> {
@@ -435,10 +435,10 @@ class IcsFetcherTest {
 		return fetcher;
 	}
 
-	private static MockResponse calendar() {
-		return new MockResponse()
+	private static MockResponse.Builder calendar() {
+		return new MockResponse.Builder()
 				.setHeader("Content-Type", "text/calendar; charset=utf-8")
-				.setBody(new Buffer().write(CALENDAR));
+				.body(new Buffer().write(CALENDAR));
 	}
 
 	private static Buffer gzip(byte[] bytes) throws IOException {
@@ -532,5 +532,9 @@ class IcsFetcherTest {
 
 	private static boolean isTestServer(String loggerName) {
 		return loggerName != null && loggerName.startsWith("okhttp3.mockwebserver");
+	}
+
+	private void enqueue(MockResponse.Builder response) {
+		server.enqueue(response.build());
 	}
 }

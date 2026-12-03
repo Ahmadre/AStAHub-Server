@@ -20,7 +20,7 @@ springBoot {
 
 // --- Pinned versions for dependencies not governed by the Spring Boot BOM ---
 val bucket4jVersion = "8.10.1"
-val minioVersion = "8.6.0"
+val minioVersion = "9.0.4"
 val azureStorageBlobVersion = "12.37.2"
 val openpdfVersion = "2.0.3"
 // PDF *rasterizing* (first-page thumbnails). openpdf above writes PDFs and
@@ -57,11 +57,10 @@ val jsoupVersion = "1.24.1"
 // covert timing channel (GHSA-p93r-85wp-75v3) and an LDAP injection
 // (GHSA-c3fc-8qff-9hwx); 1.84 fixes both.
 val bouncyCastleVersion = "1.87"
-// MinIO 8.6.0 declares OkHttp 5.x, whose Maven artifact is a Kotlin-multiplatform
-// aggregator (classes live in okhttp-jvm), so okhttp3.HttpUrl is missing from the
-// compile classpath. Pin the well-behaved single-jar 4.12.0 release, which exposes
-// the same stable OkHttp API MinIO uses.
-val okhttpVersion = "4.12.0"
+// OkHttp 5 is published as a Kotlin-multiplatform module; Gradle's module
+// metadata resolves the plain `okhttp` coordinate to its JVM variant
+// (okhttp-jvm). Kept on the same release MinIO 9 declares.
+val okhttpVersion = "5.5.1"
 
 // Public suffix list for trusted mail senders (HIN-181): a sender may be trusted by
 // its domain, never by "co.uk". MinIO brings it anyway; declared because the code
@@ -195,7 +194,7 @@ dependencies {
     // The tests of both fetchers: a local server, for the calendar fetcher over
     // HTTPS with a throwaway certificate authority, in the same version as the
     // client they talk to.
-    testImplementation("com.squareup.okhttp3:mockwebserver:$okhttpVersion")
+    testImplementation("com.squareup.okhttp3:mockwebserver3:$okhttpVersion")
     testImplementation("com.squareup.okhttp3:okhttp-tls:$okhttpVersion")
     // An in-memory directory for the LDAP sign-in tests: a real bind over the
     // wire, the same way the server talks to Active Directory or OpenLDAP.
@@ -207,10 +206,6 @@ dependencies {
     // --- Forced versions (override the transitive graph exactly like Maven's
     //     <dependencyManagement>). `strictly` is required to force a downgrade. ---
     constraints {
-        implementation("com.squareup.okhttp3:okhttp") {
-            version { strictly(okhttpVersion) }
-            because("MinIO pulls the KMP aggregator OkHttp 5.x; pin the single-jar 4.12.0")
-        }
         listOf("bcprov-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on").forEach { artifact ->
             implementation("org.bouncycastle:$artifact") {
                 version { strictly(bouncyCastleVersion) }

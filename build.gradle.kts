@@ -33,7 +33,7 @@ val pdfboxVersion = "3.0.8"
 // HTML body served as application/msword, which Word opens and LibreOffice and
 // Google Docs do not, and which produces garbage the moment anyone edits it.
 // Belongs in dependency monitoring; keep it current rather than pinned old.
-val poiVersion = "5.4.1"
+val poiVersion = "6.0.0"
 val springdocScalarVersion = "3.2.1"
 // Spring AI provides the MCP (Model Context Protocol) server: it embeds the
 // official io.modelcontextprotocol Java SDK and auto-configures the WebMVC

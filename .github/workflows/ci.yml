@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       # Validates the checked-in gradle-wrapper.jar against known-good checksums
       # and provides dependency/build caching.
       - uses: gradle/actions/setup-gradle@v4

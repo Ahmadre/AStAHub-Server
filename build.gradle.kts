@@ -3,7 +3,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.0"
+    id("org.springframework.boot") version "4.2.0"
 }
 
 group = "com.ahmadre"
@@ -38,10 +38,10 @@ val springdocScalarVersion = "3.0.3"
 // Spring AI provides the MCP (Model Context Protocol) server: it embeds the
 // official io.modelcontextprotocol Java SDK and auto-configures the WebMVC
 // Streamable-HTTP transport + @McpTool/@McpResource/@McpPrompt scanning. Spring
-// AI 2.0 requires Spring Boot 4.1 / Spring Framework 7 (our stack). Its artifacts
+// AI 2.1 requires Spring Boot 4.2 / Spring Framework 7 (our stack). Its artifacts
 // are NOT governed by the Spring Boot BOM, so its own BOM is imported below —
 // exactly the pattern already used for the Testcontainers BOM.
-val springAiVersion = "2.0.0"
+val springAiVersion = "2.1.0"
 // ArchUnit: the module boundaries of the time-tracking / availability / billing
 // packages are a rule the compiler cannot state, so a test states it. Test-only.
 val archunitVersion = "1.4.1"
@@ -80,7 +80,7 @@ val jollydayVersion = "2.21.0"
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -185,7 +185,7 @@ dependencies {
     // in via @ServiceConnection (skipped automatically when Docker is unavailable).
     // Spring Boot manages Testcontainers through a nested BOM import that Gradle's
     // platform does not propagate to individual modules, so import it explicitly
-    // at the exact version Spring Boot 4.1.0 pins (testcontainers.version=2.0.5).
+    // at the exact version Spring Boot 4.2.0 pins (testcontainers.version=2.0.5).
     testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")

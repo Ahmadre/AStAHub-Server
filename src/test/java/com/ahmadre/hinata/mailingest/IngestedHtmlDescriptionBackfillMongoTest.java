@@ -11,7 +11,6 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Which rows this runner selects is the whole of its safety, so it is exercised
@@ -30,7 +29,7 @@ import org.testcontainers.utility.DockerImageName;
 class IngestedHtmlDescriptionBackfillMongoTest {
 
 	@Container
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	private static final String HEADER = "Created from e-mail by a@b.de\n\n---\n\n";
 	private static final String HTML_BODY = "<table>\n<tr><td>x</td></tr>\n</table>";

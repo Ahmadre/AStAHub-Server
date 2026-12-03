@@ -33,7 +33,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,7 +73,7 @@ abstract class RemovalIntegrationSupport {
 	 * container stopped after the first class would leave the second talking to nothing.
 	 */
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	static {
 		MONGO.start();

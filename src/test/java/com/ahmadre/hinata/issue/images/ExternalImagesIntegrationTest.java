@@ -24,7 +24,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -63,7 +62,7 @@ class ExternalImagesIntegrationTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	private static final String PASSWORD = "Bilder-Test-2026!";
 	private static final String HEADER = "https://mail.example.com/img/header_desk.jpg";

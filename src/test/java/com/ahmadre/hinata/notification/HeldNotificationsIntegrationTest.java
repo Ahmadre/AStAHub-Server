@@ -21,7 +21,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -59,7 +58,7 @@ class HeldNotificationsIntegrationTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	/** Saturday 3 October 2026, 10:00 UTC. */
 	static final Instant SATURDAY = Instant.parse("2026-10-03T10:00:00Z");

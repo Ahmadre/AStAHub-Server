@@ -1,5 +1,8 @@
 package com.ahmadre.hinata.common;
 
+import org.testcontainers.mongodb.MongoDBContainer;
+import org.testcontainers.utility.DockerImageName;
+
 /**
  * The MongoDB image the integration tests run against.
  *
@@ -22,6 +25,18 @@ public final class TestMongo {
 	public static final String IMAGE = imageFromEnvironment();
 
 	private TestMongo() {
+	}
+
+	/**
+	 * A fresh, not yet started container on {@link #IMAGE}, run as a single-node replica set.
+	 *
+	 * <p>Live runs a replica set, and the code relies on what only a replica set offers:
+	 * multi-document transactions ({@code @Transactional} over {@code MongoTransactionManager})
+	 * and retryable writes. A standalone server rejects both, so a test against one would fail
+	 * for a reason live never sees, or pass by skipping what live does.
+	 */
+	public static MongoDBContainer container() {
+		return new MongoDBContainer(DockerImageName.parse(IMAGE)).withReplicaSet();
 	}
 
 	private static String imageFromEnvironment() {

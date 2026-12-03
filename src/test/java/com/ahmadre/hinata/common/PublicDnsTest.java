@@ -62,8 +62,11 @@ class PublicDnsTest {
 
 	@Test
 	void knowsWhichHostsOkHttpConnectsToWithoutALookup() {
-		assertThat(List.of("127.0.0.1", "127.1", "2130706433", ".", "::1", "64:ff9b::a9fe:a9fe"))
+		assertThat(List.of("127.0.0.1", "127.1", "2130706433", "::1", "64:ff9b::a9fe:a9fe"))
 				.allMatch(PublicDns::looksLikeAddress);
+		// Defensive only: OkHttp 5 no longer parses "." as a host. The pattern still matches
+		// it, which errs on the safe side: such a host is checked as an address, not resolved.
+		assertThat(PublicDns.looksLikeAddress(".")).isTrue();
 		assertThat(List.of("images.test", "localhost", "0x7f.1", "1.example"))
 				.noneMatch(PublicDns::looksLikeAddress);
 	}

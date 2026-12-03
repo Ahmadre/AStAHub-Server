@@ -15,6 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.junit.jupiter.Container;
@@ -28,17 +30,20 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
+import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -68,7 +73,7 @@ class DeviceTokenIntegrationTest {
 
 	@Autowired
 	private MongoTemplate mongo;
-	@Autowired
+	@MockitoSpyBean
 	private DeviceTokenRepository devices;
 	@Autowired
 	private DeviceController controller;
@@ -200,32 +205,50 @@ class DeviceTokenIntegrationTest {
 	}
 
 	@Test
+	void aPushRegistrationNeverTakesOverAnotherAccountsLiveActivityToken() {
+		when(currentUser.requireId()).thenReturn("user-2");
+		registerActivity(ACTIVITY_TOKEN, "activity-1");
+		when(currentUser.requireId()).thenReturn("user-1");
+
+		assertThatThrownBy(() -> controller.register(
+				new DeviceController.RegisterRequest(ACTIVITY_TOKEN, "ios", null, null, null, null)))
+				.isInstanceOf(ApiException.class);
+
+		assertThat(devices.findByToken(ACTIVITY_TOKEN).orElseThrow().getUserId()).isEqualTo("user-2");
+	}
+
+	@Test
 	void theSameTokenSentTwiceAtOnceIsStoredOnce() throws Exception {
-		// The app's getToken() and onTokenRefresh both fire on the first launch,
-		// so two registrations of one token can race past findByToken.
-		ExecutorService pool = Executors.newFixedThreadPool(8);
+		// The app's getToken() and onTokenRefresh both fire on the first launch.
+		// Both lookups are held at a barrier until each has missed, so both
+		// requests go on to insert and one of them always meets the unique index.
+		CyclicBarrier bothLooked = new CyclicBarrier(2);
+		AtomicInteger lookups = new AtomicInteger();
+		doAnswer(call -> {
+			// The repository is a proxy, so its real method cannot be called; same query.
+			Optional<DeviceToken> found = Optional.ofNullable(mongo.findOne(
+					Query.query(Criteria.where("token").is(call.getArgument(0))), DeviceToken.class));
+			if (lookups.incrementAndGet() <= 2) {
+				bothLooked.await(5, TimeUnit.SECONDS);
+			}
+			return found;
+		}).when(devices).findByToken("fcm-race");
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
 		try {
-			for (int round = 0; round < 20; round++) {
-				String token = "fcm-race-" + round;
-				CountDownLatch start = new CountDownLatch(1);
-				List<Future<?>> calls = new ArrayList<>();
-				for (int i = 0; i < 8; i++) {
-					calls.add(pool.submit(() -> {
-						start.await();
-						controller.register(new DeviceController.RegisterRequest(token, "ios", null, null, null, null));
-						return null;
-					}));
-				}
-				start.countDown();
-				for (Future<?> call : calls) {
-					call.get(10, TimeUnit.SECONDS);
-				}
-				assertThat(devices.findByToken(token)).isPresent();
+			List<Future<?>> calls = new ArrayList<>();
+			for (int i = 0; i < 2; i++) {
+				calls.add(pool.submit(() -> controller.register(
+						new DeviceController.RegisterRequest("fcm-race", "ios", null, null, null, null))));
+			}
+			for (Future<?> call : calls) {
+				call.get(10, TimeUnit.SECONDS);
 			}
 		} finally {
 			pool.shutdownNow();
 		}
-		assertThat(devices.count()).isEqualTo(20);
+		assertThat(devices.count()).isOne();
+		assertThat(devices.findByToken("fcm-race").orElseThrow().getUserId()).isEqualTo("user-1");
 	}
 
 	@Test

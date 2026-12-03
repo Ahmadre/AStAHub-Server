@@ -1,7 +1,7 @@
 package com.ahmadre.hinata.issue.export;
 
-import com.lowagie.text.Font;
-import com.lowagie.text.pdf.BaseFont;
+import org.openpdf.text.Font;
+import org.openpdf.text.pdf.BaseFont;
 
 import java.awt.Color;
 import java.io.File;
@@ -208,15 +208,15 @@ public final class ExportFonts {
 	private static boolean canActuallyDraw(BaseFont font, char probe) {
 		try {
 			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-			com.lowagie.text.Document doc = new com.lowagie.text.Document();
-			com.lowagie.text.pdf.PdfWriter.getInstance(doc, out);
+			org.openpdf.text.Document doc = new org.openpdf.text.Document();
+			org.openpdf.text.pdf.PdfWriter.getInstance(doc, out);
 			doc.open();
-			doc.add(new com.lowagie.text.Paragraph(String.valueOf(probe), new Font(font, 12)));
+			doc.add(new org.openpdf.text.Paragraph(String.valueOf(probe), new Font(font, 12)));
 			doc.close();
-			com.lowagie.text.pdf.PdfReader reader =
-					new com.lowagie.text.pdf.PdfReader(out.toByteArray());
+			org.openpdf.text.pdf.PdfReader reader =
+					new org.openpdf.text.pdf.PdfReader(out.toByteArray());
 			try {
-				String back = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader)
+				String back = new org.openpdf.text.pdf.parser.PdfTextExtractor(reader)
 						.getTextFromPage(1);
 				return back != null && back.indexOf(probe) >= 0;
 			}

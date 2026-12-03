@@ -90,11 +90,11 @@ class ImagePreviewServiceTest {
 	/** A one-page A4 document, written with the PDF library the server ships. */
 	private static byte[] pdf() {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		com.lowagie.text.Document document =
-				new com.lowagie.text.Document(com.lowagie.text.PageSize.A4);
-		com.lowagie.text.pdf.PdfWriter.getInstance(document, out);
+		org.openpdf.text.Document document =
+				new org.openpdf.text.Document(org.openpdf.text.PageSize.A4);
+		org.openpdf.text.pdf.PdfWriter.getInstance(document, out);
 		document.open();
-		document.add(new com.lowagie.text.Paragraph("Hinata"));
+		document.add(new org.openpdf.text.Paragraph("Hinata"));
 		document.close();
 		return out.toByteArray();
 	}

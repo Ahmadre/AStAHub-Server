@@ -91,7 +91,7 @@ public class DeviceController {
 			// The app can send the same token twice at once (getToken() and
 			// onTokenRefresh both fire on the first launch). Both requests miss
 			// in findByToken, one insert wins on the unique token index, and the
-			// loser now finds that row and updates it instead.
+			// loser retries: it finds that row and updates it instead.
 			upsertDevice(userId, request);
 		}
 	}
@@ -103,6 +103,13 @@ public class DeviceController {
 				// An account that left without signing out (offline, a session that
 				// expired) must not keep receiving on a phone somebody else uses.
 				.map(existing -> {
+					// A Live Activity token is never a device's push token: it stays
+					// with the account that started the activity (as registerLiveActivity
+					// keeps it), and a push registration must not take it over.
+					if (existing.getKind() == DeviceToken.Kind.LIVE_ACTIVITY_UPDATE
+							&& !userId.equals(existing.getUserId())) {
+						throw ApiException.conflict("error.device.inUse");
+					}
 					existing.setUserId(userId);
 					existing.setPlatform(request.platform());
 					existing.setLastSeenAt(now);

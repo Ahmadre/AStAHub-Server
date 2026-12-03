@@ -20,6 +20,8 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
@@ -35,9 +37,9 @@ import java.util.regex.Pattern;
  *
  * <ul>
  * <li>A host OkHttp reads as an address never reaches the hook. {@code 127.1},
- * {@code 2130706433}, {@code [::ffff:a9fe:a9fe]} and the root name {@code .} are
- * connected to directly. Check the host with {@link #looksLikeAddress} before the
- * call.</li>
+ * {@code 2130706433} and {@code [::ffff:a9fe:a9fe]} are connected to directly; the
+ * root name {@code .} no longer parses as a host since OkHttp 5. Check the host with
+ * {@link #looksLikeAddress} before the call.</li>
  * <li>A proxy resolves the name itself, and a pooled connection skips the lookup.
  * Build the client with {@link #clientBuilder()}, which has neither.</li>
  * </ul>
@@ -62,6 +64,18 @@ public final class PublicDns implements Dns {
 
 	/** When the request on this thread has to be done, as a {@link System#nanoTime()} value; see {@link #within}. */
 	private static final ThreadLocal<Long> DEADLINE = new ThreadLocal<>();
+
+	/**
+	 * OkHttp 5 names the host of every connection attempt on this logger at FINE. Those
+	 * hosts are addresses somebody else chose and stay out of every log, whatever level
+	 * an operator turns on, so the logger is held at INFO. Held in a field because
+	 * java.util.logging forgets the level of a logger nobody references.
+	 */
+	private static final Logger OKHTTP_TASKS = Logger.getLogger("okhttp3.internal.concurrent.TaskRunner");
+
+	static {
+		OKHTTP_TASKS.setLevel(Level.INFO);
+	}
 
 	private final Resolver resolver;
 	private final Duration timeout;

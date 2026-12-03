@@ -31,7 +31,6 @@ import org.springframework.http.HttpStatus;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -74,7 +73,7 @@ class TimePolicyIntegrationTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	static final Instant NOW = Instant.parse("2026-09-07T12:00:00Z");
 	private static final LocalDate TODAY = LocalDate.of(2026, 9, 7);

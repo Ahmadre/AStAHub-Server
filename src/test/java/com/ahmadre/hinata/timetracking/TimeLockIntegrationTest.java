@@ -32,7 +32,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.utility.DockerImageName;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -76,7 +75,7 @@ class TimeLockIntegrationTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	static final Instant NOW = Instant.parse("2026-09-10T12:00:00Z");
 	private static final LocalDate TODAY = LocalDate.of(2026, 9, 10);

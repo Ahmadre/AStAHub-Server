@@ -22,7 +22,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Security invariants of the MCP endpoint + Personal Access Tokens, exercised
@@ -49,7 +48,7 @@ class McpSecurityIntegrationTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	private static final ObjectMapper JSON = new ObjectMapper();
 	private static final String ADMIN_USER = "admin";

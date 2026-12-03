@@ -11,7 +11,6 @@ import org.springframework.context.ApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
-import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
 import java.util.Set;
@@ -38,7 +37,7 @@ class UnauthenticatedSurfaceTest {
 
 	@Container
 	@ServiceConnection
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
+	static final MongoDBContainer MONGO = TestMongo.container();
 
 	/** Routes anyone may call without a token, as their mapping declares them; each one reviewed. */
 	static final Set<String> PUBLIC_ROUTES = Set.of(

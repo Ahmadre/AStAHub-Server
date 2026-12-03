@@ -6,13 +6,13 @@
 <!-- Tagline -->
 <p align="center">
   <b>Open-source, self-hosted project-management server — the backend of <a href="https://github.com/Ahmadre/Hinata">Hinata</a>.</b><br>
-  <sub>Spring Boot 4 · Java 21 · MongoDB · no user, team or board limits, ever.</sub>
+  <sub>Spring Boot 4 · Java 25 · MongoDB · no user, team or board limits, ever.</sub>
 </p>
 
 <!-- Badges -->
 <p align="center">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white">
-  <img alt="Java" src="https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white">
+  <img alt="Java" src="https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white">
   <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-replica%20set-47A248?style=for-the-badge&logo=mongodb&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-2496ED?style=for-the-badge&logo=docker&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/License-GPL%203.0-D9A032?style=for-the-badge&logo=gnu&logoColor=white">

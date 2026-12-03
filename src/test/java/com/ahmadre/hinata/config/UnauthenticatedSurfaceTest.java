@@ -104,25 +104,28 @@ class UnauthenticatedSurfaceTest {
 	 * themselves, before any rule asks for a token: CORS preflights, /logout (a redirect; a token is
 	 * no session), the RFC 9728 metadata at /.well-known/oauth-protected-resource, the redirects to
 	 * an identity provider (/oauth2/authorization/*, /saml2/authenticate/*) and the returns from one
-	 * (/login/oauth2/code/*, /login/saml2/sso/*), and the rate limit.
+	 * (/login/oauth2/code/*, /login/saml2/sso/*), and the rate limit. Spring Security 7.2 adds
+	 * ContentSecurityPolicyNonceGeneratingFilter to every chain; it only puts a lazily generated CSP
+	 * nonce on the request and answers nothing.
 	 */
 	static final List<List<String>> CHAIN_FILTERS = List.of(
 			List.of("DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter",
-					"HeaderWriterFilter", "LogoutFilter", "RequestCacheAwareFilter",
-					"SecurityContextHolderAwareRequestFilter", "AnonymousAuthenticationFilter",
-					"ExceptionTranslationFilter", "AuthorizationFilter"),
+					"ContentSecurityPolicyNonceGeneratingFilter", "HeaderWriterFilter", "LogoutFilter",
+					"RequestCacheAwareFilter", "SecurityContextHolderAwareRequestFilter",
+					"AnonymousAuthenticationFilter", "ExceptionTranslationFilter", "AuthorizationFilter"),
 			List.of("DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter",
-					"HeaderWriterFilter", "CorsFilter", "LogoutFilter", "OAuth2ProtectedResourceMetadataFilter",
-					"RateLimitFilter", "PatAuthenticationFilter", "BearerTokenAuthenticationFilter",
-					"SecurityContextHolderAwareRequestFilter", "AnonymousAuthenticationFilter",
-					"SessionManagementFilter", "ExceptionTranslationFilter", "AuthorizationFilter"),
-			List.of("DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter",
-					"HeaderWriterFilter", "CorsFilter", "LogoutFilter", "OAuth2AuthorizationRequestRedirectFilter",
-					"Saml2WebSsoAuthenticationRequestFilter", "OAuth2ProtectedResourceMetadataFilter",
-					"OAuth2LoginAuthenticationFilter", "Saml2WebSsoAuthenticationFilter", "RateLimitFilter",
+					"ContentSecurityPolicyNonceGeneratingFilter", "HeaderWriterFilter", "CorsFilter", "LogoutFilter",
+					"OAuth2ProtectedResourceMetadataFilter", "RateLimitFilter", "PatAuthenticationFilter",
 					"BearerTokenAuthenticationFilter", "SecurityContextHolderAwareRequestFilter",
 					"AnonymousAuthenticationFilter", "SessionManagementFilter", "ExceptionTranslationFilter",
-					"AuthorizationFilter"));
+					"AuthorizationFilter"),
+			List.of("DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter",
+					"ContentSecurityPolicyNonceGeneratingFilter", "HeaderWriterFilter", "CorsFilter", "LogoutFilter",
+					"OAuth2AuthorizationRequestRedirectFilter", "Saml2WebSsoAuthenticationRequestFilter",
+					"OAuth2ProtectedResourceMetadataFilter", "OAuth2LoginAuthenticationFilter",
+					"Saml2WebSsoAuthenticationFilter", "RateLimitFilter", "BearerTokenAuthenticationFilter",
+					"SecurityContextHolderAwareRequestFilter", "AnonymousAuthenticationFilter",
+					"SessionManagementFilter", "ExceptionTranslationFilter", "AuthorizationFilter"));
 
 	static final Set<String> SERVLETS = Set.of("dispatcherServlet");
 

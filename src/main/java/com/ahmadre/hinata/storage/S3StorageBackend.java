@@ -5,22 +5,21 @@ import com.ahmadre.hinata.storage.StorageService.ObjectInfo;
 import com.ahmadre.hinata.storage.StorageService.StoredObject;
 import io.minio.BucketExistsArgs;
 import io.minio.CopyObjectArgs;
-import io.minio.CopySource;
 import io.minio.GetObjectArgs;
 import io.minio.GetObjectResponse;
 import io.minio.GetPresignedObjectUrlArgs;
+import io.minio.Http;
 import io.minio.ListObjectsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.ServerSideEncryption;
-import io.minio.ServerSideEncryptionS3;
 import io.minio.RemoveObjectArgs;
 import io.minio.Result;
+import io.minio.SourceObject;
 import io.minio.StatObjectArgs;
 import io.minio.errors.ErrorResponseException;
 import io.minio.errors.XmlParserException;
-import io.minio.http.Method;
 import io.minio.messages.Item;
 
 import java.io.InputStream;
@@ -74,7 +73,7 @@ class S3StorageBackend implements StorageBackend {
 				.bucket(bucket)
 				.object(objectKey)
 				.contentType(contentType)
-				.stream(stream, length, -1)
+				.stream(stream, length, -1L)
 				.sse(sse)
 				.build());
 	}
@@ -93,7 +92,7 @@ class S3StorageBackend implements StorageBackend {
 			client.copyObject(CopyObjectArgs.builder()
 					.bucket(bucket)
 					.object(toKey)
-					.source(CopySource.builder().bucket(bucket).object(fromKey).build())
+					.source(SourceObject.builder().bucket(bucket).object(fromKey).build())
 					// Asked again for the copy: a copy is a new object, and a store that encrypts only
 					// on request would otherwise write it in the clear.
 					.sse(sse)
@@ -170,7 +169,7 @@ class S3StorageBackend implements StorageBackend {
 	@Override
 	public String presignedDownloadUrl(String objectKey, String fileName) throws Exception {
 		return client.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
-				.method(Method.GET)
+				.method(Http.Method.GET)
 				.bucket(bucket)
 				.object(objectKey)
 				.expiry(10, TimeUnit.MINUTES)
@@ -194,7 +193,7 @@ class S3StorageBackend implements StorageBackend {
 			return null;
 		}
 		if ("AES256".equalsIgnoreCase(value.strip())) {
-			return new ServerSideEncryptionS3();
+			return new ServerSideEncryption.S3();
 		}
 		throw new IllegalStateException("hinata.storage.sse must be empty or AES256, not " + value.strip());
 	}

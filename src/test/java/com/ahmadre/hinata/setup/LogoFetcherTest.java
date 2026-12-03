@@ -5,9 +5,9 @@ import com.ahmadre.hinata.common.PreparedAnswers;
 import com.ahmadre.hinata.common.PublicDns;
 import com.ahmadre.hinata.common.RemappedSockets;
 import com.ahmadre.hinata.storage.StorageService;
-import okhttp3.mockwebserver.MockResponse;
-import okhttp3.mockwebserver.MockWebServer;
-import okhttp3.mockwebserver.RecordedRequest;
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import mockwebserver3.RecordedRequest;
 import okio.Buffer;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
@@ -63,7 +63,7 @@ class LogoFetcherTest {
 	@AfterEach
 	void stopServer() throws IOException {
 		fetchers.forEach(LogoFetcher::destroy);
-		server.shutdown();
+		server.close();
 	}
 
 	@Test
@@ -71,7 +71,7 @@ class LogoFetcherTest {
 		// DNS rebinding: a public answer for the check, a loopback one for the
 		// connection. There is no second question for it to answer.
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC }, new InetAddress[] { LOOPBACK });
-		server.enqueue(image());
+		enqueue(image());
 
 		StorageService.StoredObject fetched = fetch(LOGO);
 
@@ -80,7 +80,7 @@ class LogoFetcherTest {
 		assertThat(answers.calls()).isEqualTo(1);
 		assertThat(sockets.requested()).containsExactly(new InetSocketAddress(PUBLIC, 80));
 		RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
-		assertThat(request.getHeader("Accept-Encoding")).isEqualTo("identity");
+		assertThat(request.getHeaders().get("Accept-Encoding")).isEqualTo("identity");
 	}
 
 	@ParameterizedTest
@@ -105,7 +105,7 @@ class LogoFetcherTest {
 
 	@Test
 	void refusesEveryPortButTheWebsOwn() {
-		server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "http://images.test:2375/containers/json"));
+		enqueue(new MockResponse.Builder().code(302).setHeader("Location", "http://images.test:2375/containers/json"));
 
 		assertRefused(() -> fetch("http://images.test:8080/logo.png"), "error.media.urlNotAllowed");
 		assertRefused(() -> fetch("https://images.test:9000/logo.png"), "error.media.urlNotAllowed");
@@ -117,7 +117,7 @@ class LogoFetcherTest {
 
 	@Test
 	void takesAPublicAddressWrittenPlainlyWithoutALookup() {
-		server.enqueue(image());
+		enqueue(image());
 
 		assertThat(fetch("http://93.184.215.14/logo.png").data()).isEqualTo(PNG);
 		assertThat(answers.calls()).isZero();
@@ -126,7 +126,7 @@ class LogoFetcherTest {
 
 	@Test
 	void checksARedirectLikeTheFirstRequest() {
-		server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "http://inner.test/logo.png"));
+		enqueue(new MockResponse.Builder().code(302).setHeader("Location", "http://inner.test/logo.png"));
 		answers = new PreparedAnswers(new InetAddress[] { PUBLIC }, new InetAddress[] { PRIVATE });
 
 		assertRefused(() -> fetch(LOGO), "error.media.urlNotAllowed");
@@ -136,7 +136,7 @@ class LogoFetcherTest {
 	@Test
 	void followsAtMostThreeRedirectsAndLooksEachOneUpAgain() {
 		for (int i = 0; i < 4; i++) {
-			server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "/logo.png"));
+			enqueue(new MockResponse.Builder().code(302).setHeader("Location", "/logo.png"));
 		}
 
 		assertRefused(() -> fetch(LOGO), "error.media.fetchFailed");
@@ -147,15 +147,15 @@ class LogoFetcherTest {
 
 	@Test
 	void stopsAtFiveMegabytes() {
-		server.enqueue(image().setChunkedBody(new Buffer().write(new byte[6 * 1024 * 1024]), 64 * 1024));
+		enqueue(image().chunkedBody(new Buffer().write(new byte[6 * 1024 * 1024]), 64 * 1024));
 
 		assertRefused(() -> fetch(LOGO), "error.media.tooLarge");
 	}
 
 	@Test
 	void takesTheImageTypesABrowserRendersAndNothingElse() {
-		server.enqueue(image().setHeader("Content-Type", "image/svg+xml; charset=utf-8"));
-		server.enqueue(new MockResponse().setHeader("Content-Type", "text/html").setBody("<html></html>"));
+		enqueue(image().setHeader("Content-Type", "image/svg+xml; charset=utf-8"));
+		enqueue(new MockResponse.Builder().setHeader("Content-Type", "text/html").body("<html></html>"));
 
 		assertThat(fetch(LOGO).contentType()).isEqualTo("image/svg+xml");
 		assertRefused(() -> fetch(LOGO), "error.media.notAnImage");
@@ -163,8 +163,8 @@ class LogoFetcherTest {
 
 	@Test
 	void takesAnErrorStatusOrAnEmptyBodyForNoImage() {
-		server.enqueue(image().setResponseCode(404));
-		server.enqueue(new MockResponse().setHeader("Content-Type", "image/png"));
+		enqueue(image().code(404));
+		enqueue(new MockResponse.Builder().setHeader("Content-Type", "image/png"));
 
 		assertRefused(() -> fetch(LOGO), "error.media.fetchFailed");
 		assertRefused(() -> fetch(LOGO), "error.media.fetchFailed");
@@ -174,10 +174,10 @@ class LogoFetcherTest {
 	void givesTheWholeFetchOneDeadlineAcrossRedirects() {
 		// Each hop alone answers well within the time, all of them together do not.
 		for (int i = 0; i < 3; i++) {
-			server.enqueue(new MockResponse().setResponseCode(302).setHeader("Location", "/logo.png")
-					.setHeadersDelay(600, TimeUnit.MILLISECONDS));
+			enqueue(new MockResponse.Builder().code(302).setHeader("Location", "/logo.png")
+					.headersDelay(600, TimeUnit.MILLISECONDS));
 		}
-		server.enqueue(image());
+		enqueue(image());
 		LogoFetcher impatient = fetcher(answers, Duration.ofSeconds(1));
 
 		assertRefused(() -> impatient.fetchLogo(LOGO), "error.media.fetchFailed");
@@ -201,7 +201,7 @@ class LogoFetcherTest {
 
 	@Test
 	void givesUpOnABodyThatTrickles() {
-		server.enqueue(image().throttleBody(1, 1, TimeUnit.SECONDS));
+		enqueue(image().throttleBody(1, 1, TimeUnit.SECONDS));
 		LogoFetcher impatient = fetcher(answers, Duration.ofSeconds(1));
 		long started = System.nanoTime();
 
@@ -226,8 +226,8 @@ class LogoFetcherTest {
 				ex -> assertThat(ex.getMessageKey()).isEqualTo(messageKey));
 	}
 
-	private static MockResponse image() {
-		return new MockResponse().setHeader("Content-Type", "image/png").setBody(new Buffer().write(PNG));
+	private static MockResponse.Builder image() {
+		return new MockResponse.Builder().setHeader("Content-Type", "image/png").body(new Buffer().write(PNG));
 	}
 
 	private static InetAddress literal(String address) {
@@ -246,5 +246,9 @@ class LogoFetcherTest {
 		catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 		}
+	}
+
+	private void enqueue(MockResponse.Builder response) {
+		server.enqueue(response.build());
 	}
 }

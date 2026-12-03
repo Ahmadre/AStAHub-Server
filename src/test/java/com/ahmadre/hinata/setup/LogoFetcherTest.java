@@ -95,10 +95,17 @@ class LogoFetcherTest {
 			// Spellings OkHttp connects to without a lookup, whatever they point at.
 			"http://127.1/logo.png",
 			"http://2130706433/logo.png",
-			"http://[::ffff:a9fe:a9fe]/logo.png",
-			"http://./logo.png" })
+			"http://[::ffff:a9fe:a9fe]/logo.png" })
 	void refusesAnAddressOffThePublicInternetWithoutResolvingIt(String url) {
 		assertRefused(() -> fetch(url), "error.media.urlNotAllowed");
+		assertThat(answers.calls()).isZero();
+		assertThat(sockets.requested()).isEmpty();
+	}
+
+	@Test
+	void refusesTheRootNameAsNoAddressWithoutResolvingIt() {
+		// OkHttp 5 does not parse "." as a host, so the root name never reaches the host rules.
+		assertRefused(() -> fetch("http://./logo.png"), "error.media.urlInvalid");
 		assertThat(answers.calls()).isZero();
 		assertThat(sockets.requested()).isEmpty();
 	}

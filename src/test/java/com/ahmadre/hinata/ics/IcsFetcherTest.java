@@ -157,11 +157,12 @@ class IcsFetcherTest {
 		// the Dns hook, so none of these may ever reach OkHttp.
 		for (String url : List.of("https://127.0.0.1/feed.ics", "https://127.1/feed.ics",
 				"https://2130706433/feed.ics", "https://[::1]/feed.ics",
-				"https://[::ffff:a9fe:a9fe]/feed.ics", "https://93.184.215.14/feed.ics",
-				// The root name: "." is an address to OkHttp, and empty once a trailing dot is gone.
-				"https://./feed.ics")) {
+				"https://[::ffff:a9fe:a9fe]/feed.ics", "https://93.184.215.14/feed.ics")) {
 			assertThat(fetch(url).error()).as(url).isEqualTo(HOST_NOT_ALLOWED);
 		}
+		// The root name: OkHttp 5 no longer parses "." as a host, so it never gets as far
+		// as the host rules and is refused as no address at all.
+		assertThat(fetch("https://./feed.ics").error()).isEqualTo(URL_INVALID);
 		assertThat(answers.calls()).isZero();
 		assertThat(sockets.requested()).isEmpty();
 	}
@@ -531,7 +532,7 @@ class IcsFetcherTest {
 	}
 
 	private static boolean isTestServer(String loggerName) {
-		return loggerName != null && loggerName.startsWith("okhttp3.mockwebserver");
+		return loggerName != null && loggerName.startsWith("mockwebserver3");
 	}
 
 	private void enqueue(MockResponse.Builder response) {

@@ -23,10 +23,16 @@ import org.testcontainers.mongodb.MongoDBContainer;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -191,6 +197,35 @@ class DeviceTokenIntegrationTest {
 
 		assertThat(devices.findByToken("fcm-shared").orElseThrow().getUserId()).isEqualTo("user-1");
 		assertThat(devices.count()).isOne();
+	}
+
+	@Test
+	void theSameTokenSentTwiceAtOnceIsStoredOnce() throws Exception {
+		// The app's getToken() and onTokenRefresh both fire on the first launch,
+		// so two registrations of one token can race past findByToken.
+		ExecutorService pool = Executors.newFixedThreadPool(8);
+		try {
+			for (int round = 0; round < 20; round++) {
+				String token = "fcm-race-" + round;
+				CountDownLatch start = new CountDownLatch(1);
+				List<Future<?>> calls = new ArrayList<>();
+				for (int i = 0; i < 8; i++) {
+					calls.add(pool.submit(() -> {
+						start.await();
+						controller.register(new DeviceController.RegisterRequest(token, "ios", null, null, null, null));
+						return null;
+					}));
+				}
+				start.countDown();
+				for (Future<?> call : calls) {
+					call.get(10, TimeUnit.SECONDS);
+				}
+				assertThat(devices.findByToken(token)).isPresent();
+			}
+		} finally {
+			pool.shutdownNow();
+		}
+		assertThat(devices.count()).isEqualTo(20);
 	}
 
 	@Test

@@ -52,8 +52,6 @@ val flexmarkVersion = "0.64.8"
 // flexmark 0.64.8 resolves jsoup 1.15.x; force a current release to clear known
 // jsoup parser CVEs (we never render the HTML, but keep the transitive graph clean).
 val jsoupVersion = "1.24.1"
-// Held at Spring Boot's managed version; see the constraint below.
-val commonsCodecVersion = "1.22.1"
 // Override the Bouncy Castle version pulled in transitively by
 // spring-security-saml2 / OpenSAML. The BOM pins 1.78.1, which is affected by a
 // covert timing channel (GHSA-p93r-85wp-75v3) and an LDAP injection
@@ -217,11 +215,19 @@ dependencies {
         // MinIO 9 and POI 6 pull commons-codec 1.23.0, whose STRICT Base64 decoding
         // now insists on canonical line separators. OpenSAML/Shibboleth decode IdP
         // certificates strictly, so the usual single-line <ds:X509Certificate> in
-        // provider metadata no longer loads and SAML sign-in breaks. Hold the version
-        // Spring Boot manages until Shibboleth decodes leniently.
+        // provider metadata no longer loads and SAML sign-in breaks.
+        //
+        // Guarded by DynamicRelyingPartyRegistrationRepositoryTest, which loads
+        // src/test/resources/saml/idp-metadata.xml: on 1.23.0 all of its tests fail.
+        // Remove this constraint once that test passes without it.
+        //
+        // 1.22.1 is what Spring Boot 4.2.0 manages (commons-codec.version in its BOM).
+        // `strictly` also wins over the BOM, so when bumping Boot, compare this with
+        // the new BOM: if Boot moves past 1.22.1, rerun the test without the constraint.
         implementation("commons-codec:commons-codec") {
-            version { strictly(commonsCodecVersion) }
-            because("commons-codec 1.23.0 rejects single-line IdP certificates in SAML metadata")
+            version { strictly("1.22.1") }
+            because("commons-codec 1.23.0 rejects single-line IdP certificates in SAML metadata; "
+                + "see DynamicRelyingPartyRegistrationRepositoryTest")
         }
         implementation("org.jsoup:jsoup") {
             version { strictly(jsoupVersion) }

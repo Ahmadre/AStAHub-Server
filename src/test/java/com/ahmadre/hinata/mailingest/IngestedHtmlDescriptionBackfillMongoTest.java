@@ -8,9 +8,9 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -30,7 +30,7 @@ import org.testcontainers.utility.DockerImageName;
 class IngestedHtmlDescriptionBackfillMongoTest {
 
 	@Container
-	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE));
+	static final MongoDBContainer MONGO = new MongoDBContainer(DockerImageName.parse(TestMongo.IMAGE)).withReplicaSet();
 
 	private static final String HEADER = "Created from e-mail by a@b.de\n\n---\n\n";
 	private static final String HTML_BODY = "<table>\n<tr><td>x</td></tr>\n</table>";

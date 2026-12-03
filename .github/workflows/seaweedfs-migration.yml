@@ -54,7 +54,7 @@ jobs:
     name: SeaweedFS migration
     runs-on: [self-hosted, astasrv01]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Run
         env:

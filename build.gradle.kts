@@ -21,11 +21,11 @@ springBoot {
 // --- Pinned versions for dependencies not governed by the Spring Boot BOM ---
 val bucket4jVersion = "8.10.1"
 val minioVersion = "8.6.0"
-val azureStorageBlobVersion = "12.31.3"
+val azureStorageBlobVersion = "12.37.2"
 val openpdfVersion = "2.0.3"
 // PDF *rasterizing* (first-page thumbnails). openpdf above writes PDFs and
 // cannot render them; PDFBox is the mature reader/renderer for that side.
-val pdfboxVersion = "3.0.3"
+val pdfboxVersion = "3.0.8"
 // Office documents (.docx / .xlsx) for the single-issue export. A heavy
 // dependency by any measure — POI plus its transitives is several megabytes —
 // and one with a real CVE history (XML-parsing and zip-bomb classes of issue in
@@ -34,7 +34,7 @@ val pdfboxVersion = "3.0.3"
 // Google Docs do not, and which produces garbage the moment anyone edits it.
 // Belongs in dependency monitoring; keep it current rather than pinned old.
 val poiVersion = "5.4.1"
-val springdocScalarVersion = "3.0.3"
+val springdocScalarVersion = "3.2.1"
 // Spring AI provides the MCP (Model Context Protocol) server: it embeds the
 // official io.modelcontextprotocol Java SDK and auto-configures the WebMVC
 // Streamable-HTTP transport + @McpTool/@McpResource/@McpPrompt scanning. Spring
@@ -44,19 +44,19 @@ val springdocScalarVersion = "3.0.3"
 val springAiVersion = "2.1.0"
 // ArchUnit: the module boundaries of the time-tracking / availability / billing
 // packages are a rule the compiler cannot state, so a test states it. Test-only.
-val archunitVersion = "1.4.1"
+val archunitVersion = "1.5.1"
 // Inbound e-mail ingest: convert HTML mail bodies into clean Markdown (the format
 // Issue.description stores and the app renders). flexmark-html2md-converter brings
 // jsoup transitively (used to strip <style>/<script>/<head> before conversion).
 val flexmarkVersion = "0.64.8"
 // flexmark 0.64.8 resolves jsoup 1.15.x; force a current release to clear known
 // jsoup parser CVEs (we never render the HTML, but keep the transitive graph clean).
-val jsoupVersion = "1.18.3"
+val jsoupVersion = "1.24.1"
 // Override the Bouncy Castle version pulled in transitively by
 // spring-security-saml2 / OpenSAML. The BOM pins 1.78.1, which is affected by a
 // covert timing channel (GHSA-p93r-85wp-75v3) and an LDAP injection
 // (GHSA-c3fc-8qff-9hwx); 1.84 fixes both.
-val bouncyCastleVersion = "1.84"
+val bouncyCastleVersion = "1.87"
 // MinIO 8.6.0 declares OkHttp 5.x, whose Maven artifact is a Kotlin-multiplatform
 // aggregator (classes live in okhttp-jvm), so okhttp3.HttpUrl is missing from the
 // compile classpath. Pin the well-behaved single-jar 4.12.0 release, which exposes
@@ -66,17 +66,17 @@ val okhttpVersion = "4.12.0"
 // Public suffix list for trusted mail senders (HIN-181): a sender may be trusted by
 // its domain, never by "co.uk". MinIO brings it anyway; declared because the code
 // uses it directly.
-val guavaVersion = "33.4.8-jre"
+val guavaVersion = "33.8.0-jre"
 // iCalendar (RFC 5545) for the shared ics package: holiday imports and calendar
 // subscriptions read external calendars through it. Only its recurrence engine
 // (Recur) is used; the package documentation of com.ahmadre.hinata.ics says why
 // its builder and model are not.
-val ical4jVersion = "4.3.0"
+val ical4jVersion = "4.5.0"
 // Public holiday rules for every country and its regions (availability package):
 // a new instance starts with the holidays of where it runs, and every calendar
 // that follows a region fills each year without anybody importing it.
 // Apache 2.0; the Jackson module matches Boot 4's Jackson 3.
-val jollydayVersion = "2.21.0"
+val jollydayVersion = "2.24.0"
 
 java {
     toolchain {

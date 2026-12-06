@@ -4,6 +4,7 @@ import com.ahmadre.hinata.auth.CurrentUser;
 import com.ahmadre.hinata.billing.BillingRate;
 import com.ahmadre.hinata.billing.BillingRateService;
 import com.ahmadre.hinata.common.ApiException;
+import com.ahmadre.hinata.common.AsyncSettled;
 import com.ahmadre.hinata.common.TestMongo;
 import com.ahmadre.hinata.notification.Notification;
 import com.ahmadre.hinata.notification.NotificationRepository;
@@ -21,11 +22,13 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
@@ -88,6 +91,9 @@ class MoneyBudgetIntegrationTest {
 	private TimerService timers;
 	@Autowired
 	private org.springframework.context.ApplicationEventPublisher events;
+	@Autowired
+	@Qualifier("applicationTaskExecutor")
+	private ThreadPoolTaskExecutor async;
 	@MockitoBean
 	private CurrentUser currentUser;
 
@@ -98,6 +104,8 @@ class MoneyBudgetIntegrationTest {
 
 	@BeforeEach
 	void seed() {
+		// Whatever the previous test left on the async executor finishes before this one cleans up.
+		AsyncSettled.settle(async);
 		for (String collection : List.of("projects", "users", "work_items", "billing_rates", "server_settings",
 				"teams", "project_time_settings", "notifications", "time_marks", "running_timers")) {
 			mongo.getCollection(collection).deleteMany(new Document());
@@ -119,6 +127,9 @@ class MoneyBudgetIntegrationTest {
 				null, null, 6_000L, day.minusDays(30), null));
 		entry(member, day, 120, true);
 		entry(member, day, 60, false);
+		// The entries above are measured for live alerts on the async executor; a test that
+		// measures on its own would race that (HIN-183).
+		AsyncSettled.settle(async);
 	}
 
 	@Test

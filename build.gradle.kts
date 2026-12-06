@@ -277,6 +277,11 @@ tasks.withType<Test>().configureEach {
     // (the containers are per-class statics), so eviction costs almost nothing
     // and the heap number above stops being load-bearing.
     systemProperty("spring.test.context.cache.maxSize", "8")
+    // A cached context outlives its class's MongoDB container, and its scheduler kept running
+    // the @Scheduled jobs against the stopped container, and would reach a later class's data if
+    // Docker reused the port (HIN-183). No test relies on a job firing by itself; those that test a job
+    // call it. See SchedulingConfig.
+    systemProperty("hinata.scheduling.enabled", "false")
     // The MCP test client closes every connection after its answer (see
     // McpTestClient#exchange), and the JDK client only sends that header when
     // allowed to.

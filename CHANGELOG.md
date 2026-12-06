@@ -19,6 +19,9 @@ adheres to [Semantic Versioning](https://semver.org/).
   `COMPOSE_PROFILES=local-storage` to `.env` (as `.env.example` now does)
   to keep running the bundled MinIO; all `HINATA_S3_*` variables are
   overridable in compose instead of the endpoint being fixed to `minio:9000`
+- `hinata.scheduling.enabled` (default `true`) switches the scheduled jobs
+  off. Only the test suite sets it to `false`, so cached test contexts no
+  longer run jobs against MongoDB containers that are already stopped
 
 ## [1.0.0] - 2026-06-11
 

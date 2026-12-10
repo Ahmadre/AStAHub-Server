@@ -174,6 +174,94 @@ class ReportNumbersIntegrationTest {
 		assertThat(reports.createdVsResolved(project.getId(), 0, admin)).hasSize(1);
 	}
 
+	// --- the overview over a chosen period (HP-18) -------------------------------
+
+	private static Instant at(LocalDate day) {
+		return day.atStartOfDay(ZoneOffset.UTC).toInstant().plus(9, ChronoUnit.HOURS);
+	}
+
+	@Test
+	void anOverviewOfAPastMonthCountsThatMonthDayByDayAndWhatMovedAfterIt() {
+		LocalDate march = LocalDate.of(2025, 3, 1);
+		issue(1, "Done", Issue.Priority.MAJOR, null, at(march.plusDays(2)), at(march.plusDays(9)));
+		// Created in the month, resolved after it: open on its last day.
+		issue(2, "Done", Issue.Priority.MAJOR, null, at(march.plusDays(4)), at(LocalDate.of(2025, 5, 1)));
+		// Created before the month and resolved in it: only the resolution counts.
+		issue(3, "Done", Issue.Priority.MAJOR, null, at(LocalDate.of(2025, 1, 10)), at(march.plusDays(20)));
+		// Created after it, still open.
+		issue(4, "Open", Issue.Priority.MAJOR, null, at(LocalDate.of(2025, 6, 1)), null);
+		log(30, march.plusDays(3));
+		log(60, LocalDate.of(2025, 4, 1));
+
+		ReportService.OverviewParts parts = reports.overview(project.getId(), march, LocalDate.of(2025, 3, 31),
+				admin);
+
+		assertThat(parts.bucket()).isEqualTo(ReportService.Bucket.DAY);
+		assertThat(parts.trend()).hasSize(31);
+		assertThat(parts.trend().getFirst().date()).isEqualTo(march);
+		assertThat(parts.trend().stream().mapToLong(ReportService.TrendPoint::created).sum()).isEqualTo(2);
+		assertThat(parts.trend().stream().mapToLong(ReportService.TrendPoint::resolved).sum()).isEqualTo(2);
+		assertThat(parts.timePerActivity()).containsExactly(org.assertj.core.api.Assertions.entry("Development", 30));
+		assertThat(parts.createdAfter()).as("issue 4").isEqualTo(1);
+		assertThat(parts.resolvedAfter()).as("issue 2").isEqualTo(1);
+		assertThat(parts.byState()).as("the distributions stand as they are today")
+				.containsOnly(org.assertj.core.api.Assertions.entry("Done", 3L),
+						org.assertj.core.api.Assertions.entry("Open", 1L));
+	}
+
+	@Test
+	void aLongerPeriodIsCountedByTheWeekAndLongerStillByTheMonth() {
+		// 2025-01-01 is a Wednesday: the first week starts on the period's own first day.
+		LocalDate from = LocalDate.of(2025, 1, 1);
+		issue(1, "Open", Issue.Priority.MAJOR, null, at(LocalDate.of(2025, 1, 8)), null);
+		issue(2, "Open", Issue.Priority.MAJOR, null, at(LocalDate.of(2025, 1, 12)), null);
+
+		ReportService.OverviewParts year = reports.overview(project.getId(), from, LocalDate.of(2025, 12, 31),
+				admin);
+		assertThat(year.bucket()).isEqualTo(ReportService.Bucket.WEEK);
+		assertThat(year.trend().get(0).date()).isEqualTo(from);
+		assertThat(year.trend().get(1).date()).isEqualTo(LocalDate.of(2025, 1, 6));
+		assertThat(year.trend().get(1).created()).as("Wednesday and Sunday of one week").isEqualTo(2);
+		assertThat(year.trend().getLast().date()).isEqualTo(LocalDate.of(2025, 12, 29));
+
+		ReportService.OverviewParts decade = reports.overview(project.getId(), LocalDate.of(2016, 1, 1),
+				LocalDate.of(2025, 12, 31), admin);
+		assertThat(decade.bucket()).isEqualTo(ReportService.Bucket.MONTH);
+		assertThat(decade.trend()).hasSize(120);
+		// A year that ends on a Wednesday: its last week runs past it, and a resolution on the Friday
+		// after belongs to the next period, not to this one.
+		issue(3, "Done", Issue.Priority.MAJOR, null, at(LocalDate.of(2025, 12, 30)), at(LocalDate.of(2026, 1, 2)));
+		ReportService.OverviewParts toWednesday = reports.overview(project.getId(), LocalDate.of(2025, 1, 2),
+				LocalDate.of(2025, 12, 31), admin);
+		assertThat(toWednesday.trend().stream().mapToLong(ReportService.TrendPoint::resolved).sum()).isZero();
+		assertThat(toWednesday.trend().getLast().created()).isEqualTo(1);
+		assertThat(decade.trend()).anySatisfy(point -> {
+			assertThat(point.date()).isEqualTo(from);
+			assertThat(point.created()).isEqualTo(2);
+		});
+	}
+
+	@Test
+	void anOverviewPeriodMustBeInOrderNotInTheFutureAndNotEndless() {
+		assertThatThrownBy(() -> reports.overview(project.getId(), TODAY, TODAY.minusDays(1), admin))
+				.isInstanceOf(ApiException.class).hasMessageContaining("error.report.invalidPeriod");
+		assertThatThrownBy(() -> reports.overview(project.getId(), TODAY.plusDays(2), TODAY.plusDays(3), admin))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> reports.overview(project.getId(),
+				TODAY.minusDays(ReportService.MAX_OVERVIEW_DAYS), TODAY, admin))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> reports.overview(project.getId(), TODAY, TODAY.plusDays(2), admin))
+				.as("an end in the future").isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> reports.overview(project.getId(), LocalDate.of(-300_000_000, 1, 1),
+				LocalDate.of(-300_000_000, 1, 2), admin))
+				.as("a start further back than any period reaches").isInstanceOf(ApiException.class);
+
+		assertThat(reports.overview(project.getId(), TODAY.minusDays(ReportService.MAX_OVERVIEW_DAYS - 1L),
+				TODAY, admin).bucket()).as("thirty years is still allowed").isEqualTo(ReportService.Bucket.MONTH);
+		assertThat(reports.overview(project.getId(), TODAY, TODAY, admin).trend())
+				.as("a single day is a period of one").hasSize(1);
+	}
+
 	// --- time per project -------------------------------------------------------
 
 	@Test
@@ -195,11 +283,11 @@ class ReportNumbersIntegrationTest {
 		assertThatThrownBy(() -> reports.timePerProject(
 				TODAY.minusDays(ReportService.MAX_TIME_RANGE_DAYS + 1), TODAY, admin))
 				.isInstanceOf(ApiException.class)
-				.hasMessageContaining("error.time.invalidRange");
+				.hasMessageContaining("error.report.invalidRange");
 		assertThatThrownBy(() -> reports.timePerActivity(project.getId(),
 				TODAY.minusDays(ReportService.MAX_TIME_RANGE_DAYS + 1), TODAY, admin))
 				.isInstanceOf(ApiException.class)
-				.hasMessageContaining("error.time.invalidRange");
+				.hasMessageContaining("error.report.invalidRange");
 		assertThatThrownBy(() -> reports.timePerProject(TODAY, TODAY.minusDays(1), admin))
 				.isInstanceOf(ApiException.class);
 

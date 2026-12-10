@@ -110,6 +110,11 @@ import java.util.Map;
 // Partial, so it holds only those; the queries ask for a first file, which lets it be used.
 @CompoundIndex(name = Issue.WITH_FILES_INDEX, def = "{'projectId': 1, '_id': -1}",
 		partialFilter = "{'attachments.0': {'$exists': true}}")
+// The issues of a project resolved in a window (HP-18): the report trend's resolutions and the
+// count of those after its period. Partial, so it holds only resolved issues; the queries ask for
+// a resolution date, which lets it be used.
+@CompoundIndex(name = "proj_resolved", def = "{'projectId': 1, 'resolvedAt': 1}",
+		partialFilter = "{'resolvedAt': {'$exists': true}}")
 public class Issue {
 
 	/**

@@ -273,4 +273,36 @@ class ApiE2EIntegrationTest {
 		}
 		assertThat(total).as("aggregated issue count for the project").isPositive();
 	}
+
+	@Test
+	@DisplayName("the report overview answers for a period of the reader's choosing (HP-18)")
+	void reportOverviewForAChosenPeriod() {
+		String token = login(ADMIN_USER, ADMIN_PASS);
+		String projectId = getOk("/api/v1/projects", token).get(0).path("id").asText();
+		java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+		String base = "/api/v1/reports/overview?projectId=" + projectId;
+
+		JsonNode lastDays = getOk(base + "&days=30", token);
+		assertThat(lastDays.path("bucket").asText()).isEqualTo("DAY");
+		assertThat(lastDays.path("trend").size()).isEqualTo(30);
+		assertThat(lastDays.path("to").asText()).isEqualTo(today.toString());
+
+		java.time.LocalDate yearStart = today.withDayOfYear(1).minusYears(1);
+		JsonNode twoYears = getOk(base + "&from=" + yearStart + "&to=" + today, token);
+		assertThat(twoYears.path("from").asText()).isEqualTo(yearStart.toString());
+		assertThat(twoYears.path("bucket").asText()).isIn("WEEK", "MONTH");
+		assertThat(twoYears.path("createdAfter").asLong()).as("a period up to today").isZero();
+
+		java.time.LocalDate lastMonth = today.withDayOfMonth(1).minusMonths(1);
+		JsonNode past = getOk(base + "&from=" + lastMonth + "&to="
+				+ lastMonth.withDayOfMonth(lastMonth.lengthOfMonth()), token);
+		assertThat(past.path("trend").size()).isEqualTo(lastMonth.lengthOfMonth());
+
+		assertThat(get(base + "&from=" + today + "&to=" + today.minusDays(1), token).statusCode())
+				.isEqualTo(400);
+		assertThat(get(base + "&from=" + today, token).statusCode()).as("one end alone").isEqualTo(400);
+		assertThat(get(base + "&from=" + today.minusYears(40) + "&to=" + today, token).statusCode())
+				.isEqualTo(400);
+		assertThat(get(base + "&from=" + lastMonth + "&to=" + today, null).statusCode()).isEqualTo(401);
+	}
 }

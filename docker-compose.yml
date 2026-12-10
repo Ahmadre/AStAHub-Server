@@ -32,9 +32,12 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?set in .env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set in .env}
+    # A service's own volumes list replaces the anchor's list instead of merging
+    # with it, so the keyfile and the TLS certs are repeated here.
     volumes:
       - mongo1-data:/data/db
       - ./deploy/mongo-keyfile:/etc/mongo/keyfile:ro
+      - ./deploy/x509/prod:/etc/mongo/certs:ro
     healthcheck:
       # Initiates the replica set on first run, then reports member health.
       test: >-
@@ -55,9 +58,11 @@ services:
 
   mongo2:
     <<: *mongo-common
+    # Same as mongo1: the keyfile and the TLS certs must be listed again.
     volumes:
       - mongo2-data:/data/db
       - ./deploy/mongo-keyfile:/etc/mongo/keyfile:ro
+      - ./deploy/x509/prod:/etc/mongo/certs:ro
 
   mongo-arbiter:
     <<: *mongo-common

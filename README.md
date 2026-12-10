@@ -15,6 +15,7 @@
   <img alt="Java" src="https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white">
   <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-replica%20set-47A248?style=for-the-badge&logo=mongodb&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-2496ED?style=for-the-badge&logo=docker&logoColor=white">
+  <a href="https://github.com/hinata-platform/helm-charts"><img alt="Helm chart" src="https://img.shields.io/badge/Helm-chart-0F1689?style=for-the-badge&logo=helm&logoColor=white"></a>
   <img alt="License" src="https://img.shields.io/badge/License-GPL%203.0-D9A032?style=for-the-badge&logo=gnu&logoColor=white">
   <a href="https://hinata-platform.github.io"><img alt="Documentation" src="https://img.shields.io/badge/Documentation-hinata--platform.github.io-D9A032?style=for-the-badge&logo=readthedocs&logoColor=white"></a>
 </p>
@@ -28,6 +29,7 @@
   <a href="#-features">Features</a> ·
   <a href="#-security">Security</a> ·
   <a href="#-quick-start-production">Quick start</a> ·
+  <a href="#-kubernetes-helm">Kubernetes</a> ·
   <a href="#-local-development">Development</a> ·
   <a href="#-configuration">Configuration</a> ·
   <a href="#-api">API</a> ·
@@ -107,6 +109,26 @@ docker compose up -d
 This starts the server, a MongoDB **replica set (2 data nodes + 1 arbiter)**,
 SeaweedFS and Mailpit. Point the Hinata app at `HINATA_BASE_URL` and complete the
 in-app setup wizard (or set `HINATA_SETUP_AUTO_COMPLETE=true`).
+
+---
+
+## ☸️ Kubernetes (Helm)
+
+Running Kubernetes? Use the official Helm chart from
+[hinata-platform/helm-charts](https://github.com/hinata-platform/helm-charts) instead of
+Docker Compose. It installs the server, the web app, MongoDB with TLS and X.509 sign-in and
+SeaweedFS, and it creates the secrets, certificates, replica set and bucket on its own.
+
+```bash
+helm repo add hinata https://hinata.ahmadre.com/helm-charts
+helm install hinata hinata/hinata --namespace hinata --create-namespace \
+  --set serverUrl=https://api.example.com \
+  --set appUrl=https://hinata.example.com \
+  --set ingress.enabled=true
+```
+
+The step-by-step guide with backups, Argo CD / Flux and external MongoDB or S3 is in the
+documentation: [Kubernetes and Helm](https://hinata.ahmadre.com/en/kubernetes.html).
 
 ---
 

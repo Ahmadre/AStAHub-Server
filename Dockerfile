@@ -19,8 +19,10 @@ ENV TZ=UTC
 # fonts hold Latin-1 only — without a Unicode face a Chinese export arrives
 # correctly laid out and completely blank. Noto is OFL, so it ships with the
 # image rather than living in the source tree (the CJK face alone is ~10 MB).
-RUN apk add --no-cache font-noto font-noto-cjk
-RUN addgroup -S hinata && adduser -S hinata -G hinata
+# Pick up Alpine security fixes published after the base image was built.
+RUN apk upgrade --no-cache && apk add --no-cache font-noto font-noto-cjk
+# Fixed UID/GID so an orchestrator can enforce a non-root user by number.
+RUN addgroup -S -g 10001 hinata && adduser -S -u 10001 -G hinata hinata
 USER hinata:hinata
 WORKDIR /app
 COPY --from=build /workspace/build/libs/hinata-server-*.jar app.jar

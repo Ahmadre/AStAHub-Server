@@ -1,6 +1,7 @@
 package com.ahmadre.hinata.report;
 
 import com.ahmadre.hinata.auth.CurrentUser;
+import com.ahmadre.hinata.common.ApiException;
 import com.ahmadre.hinata.user.User;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -52,25 +53,44 @@ public class ReportController {
 
 	/**
 	 * Everything the report page's overview draws for one project, in one answer (HIN-157): the
-	 * three distributions, the trend of the last [days] days and the time per activity over the same
-	 * span. One request where the page made five, each asking the same access question again.
+	 * three distributions, the trend and the time per activity over one period. One request where
+	 * the page made five, each asking the same access question again.
+	 *
+	 * <p>The period is {@code from} to {@code to}, both inclusive (HP-18), or, from a client that
+	 * predates that, the last {@code days} days. {@code days} in the answer is the period's length;
+	 * {@code bucket} says whether a trend point stands for a day, a week or a month, each dated by
+	 * its first day inside the period. {@code createdAfter} and {@code resolvedAfter} count what
+	 * moved after {@code to}, nought for a period that runs to today.
 	 */
-	public record Overview(String projectId, int days, Map<String, Long> byState, Map<String, Long> byPriority,
-			Map<String, Long> byAssignee, List<ReportService.TrendPoint> trend, Map<String, Integer> timePerActivity) {
+	public record Overview(String projectId, int days, LocalDate from, LocalDate to, ReportService.Bucket bucket,
+			Map<String, Long> byState, Map<String, Long> byPriority, Map<String, Long> byAssignee,
+			List<ReportService.TrendPoint> trend, Map<String, Integer> timePerActivity, long createdAfter,
+			long resolvedAfter) {
 	}
 
-	/** The longest span the overview covers: the longest trend there is, for the time per activity too. */
+	/** The longest span the overview covers as a number of last days, as it always did. */
 	static final int OVERVIEW_MAX_DAYS = ReportService.MAX_TREND_DAYS;
 
 	@GetMapping("/overview")
-	public Overview overview(@RequestParam String projectId, @RequestParam(defaultValue = "30") int days) {
+	public Overview overview(@RequestParam String projectId, @RequestParam(defaultValue = "30") int days,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 		User user = currentUser.require();
-		int span = Math.clamp(days, 1, OVERVIEW_MAX_DAYS);
-		LocalDate to = LocalDate.now(clock.withZone(java.time.ZoneOffset.UTC));
-		LocalDate from = to.minusDays(span - 1L);
-		ReportService.OverviewParts parts = reports.overview(projectId, span, from, to, user);
-		return new Overview(projectId, span, parts.byState(), parts.byPriority(), parts.byAssignee(), parts.trend(),
-				parts.timePerActivity());
+		if ((from == null) != (to == null)) {
+			throw ApiException.badRequest("error.report.invalidPeriod");
+		}
+		// A client that names only a number of days keeps the day-by-day trend it always had.
+		ReportService.Bucket bucket = null;
+		if (from == null) {
+			to = LocalDate.now(clock.withZone(java.time.ZoneOffset.UTC));
+			from = to.minusDays(Math.clamp(days, 1, OVERVIEW_MAX_DAYS) - 1L);
+			bucket = ReportService.Bucket.DAY;
+		}
+		ReportService.OverviewParts parts = reports.overview(projectId, from, to, bucket, user);
+		int span = (int) java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1;
+		return new Overview(projectId, span, from, to, parts.bucket(), parts.byState(), parts.byPriority(),
+				parts.byAssignee(), parts.trend(), parts.timePerActivity(), parts.createdAfter(),
+				parts.resolvedAfter());
 	}
 
 	@GetMapping("/time-per-project")

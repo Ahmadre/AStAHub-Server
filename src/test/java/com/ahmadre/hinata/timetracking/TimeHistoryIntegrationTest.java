@@ -262,13 +262,27 @@ class TimeHistoryIntegrationTest {
 		mongo.insert(Issue.builder().projectId(project.getId()).readableId("APO-9").numberInProject(9).title("x")
 				.state("Open").assigneeIds(new ArrayList<>()).build());
 
-		com.ahmadre.hinata.report.ReportController.Overview overview = reportRoutes.overview(project.getId(), 9999);
+		com.ahmadre.hinata.report.ReportController.Overview overview = reportRoutes.overview(project.getId(), 9999,
+				null, null);
 
-		// Capped at the longest trend there is, and the trend covers every day the answer names.
+		// A client that only names a number of days is capped at the longest trend there was, and
+		// keeps it day by day.
 		assertThat(overview.days()).isEqualTo(180);
-		assertThat(overview.trend()).hasSize(overview.days());
+		assertThat(overview.trend()).hasSize(180);
+		assertThat(overview.to()).isEqualTo(TODAY);
+		assertThat(overview.from()).isEqualTo(overview.to().minusDays(179));
+		assertThat(overview.bucket()).isEqualTo(com.ahmadre.hinata.report.ReportService.Bucket.DAY);
 		assertThat(overview.byState()).containsEntry("Open", 1L);
 		assertThat(overview.byAssignee()).containsEntry(com.ahmadre.hinata.report.ReportService.UNASSIGNED, 1L);
+
+		// A period of its own (HP-18): one end without the other is no period.
+		LocalDate from = LocalDate.of(2024, 2, 1);
+		com.ahmadre.hinata.report.ReportController.Overview february = reportRoutes.overview(project.getId(), 30,
+				from, LocalDate.of(2024, 2, 29));
+		assertThat(february.days()).isEqualTo(29);
+		assertThat(february.trend()).hasSize(29);
+		assertThatThrownBy(() -> reportRoutes.overview(project.getId(), 30, from, null))
+				.isInstanceOf(com.ahmadre.hinata.common.ApiException.class);
 	}
 
 	private User person(String name) {
